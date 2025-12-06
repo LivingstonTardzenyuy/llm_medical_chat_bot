@@ -134,3 +134,105 @@ if __name__ == "__main__":
     
     print(f"🚀 Starting on port {port}")
     uvicorn.run("app:app", host="localhost", port=port, reload=True)
+
+
+
+# from dotenv import load_dotenv
+# from langchain_pinecone import PineconeVectorStore
+# from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+# from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+# from langchain_core.runnables import RunnablePassthrough
+# from langchain_core.messages import HumanMessage, AIMessage
+# from langgraph.graph import StateGraph, END
+# from langgraph.checkpoint.memory import MemorySaver
+# from langserve import add_routes
+# from fastapi import FastAPI
+# import os
+# import numpy as np
+# from typing_extensions import List, TypedDict, Annotated
+# import operator
+
+# load_dotenv()
+
+# PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
+# OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+# # Your projection embeddings (384 dims)
+# openai_embeddings = OpenAIEmbeddings(model="text-embedding-ada-002", api_key=OPENAI_API_KEY)
+
+# def project_to_384dims(embedding_1536: List[float]) -> List[float]:
+#     embedding_array = np.array(embedding_1536)
+#     projected = embedding_array[:384]
+#     norm = np.linalg.norm(projected)
+#     if norm > 0:
+#         projected = projected / norm
+#     return projected.tolist()
+
+# class ProjectionEmbeddings:
+#     def __init__(self, base_embeddings):
+#         self.base_embeddings = base_embeddings
+#     def embed_query(self, text): return project_to_384dims(self.base_embeddings.embed_query(text))
+#     async def aembed_query(self, text): return project_to_384dims(await self.base_embeddings.aembed_query(text))
+#     def embed_documents(self, texts): return [project_to_384dims(e) for e in self.base_embeddings.embed_documents(texts)]
+#     async def aembed_documents(self, texts): return [project_to_384dims(e) for e in await self.base_embeddings.aembed_documents(texts)]
+
+# embeddings = ProjectionEmbeddings(openai_embeddings)
+# vectorstore = PineconeVectorStore(index_name="medical-chatbot", embedding=embeddings, pinecone_api_key=PINECONE_API_KEY)
+# retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
+
+# llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0, api_key=OPENAI_API_KEY)
+
+# # ✅ State for memory
+# class State(TypedDict):
+#     messages: Annotated[list, operator.add]
+
+# def retrieve_docs(state: State):
+#     """Retrieve relevant docs."""
+#     question = state["messages"][-1].content if state["messages"] else ""
+#     docs = retriever.invoke(question)
+#     return {"context": "\n\n".join(doc.page_content for doc in docs), **state}
+
+# def generate_response(state: State):
+#     """Generate response with context + history."""
+#     context = state.get("context", "")
+    
+#     prompt = ChatPromptTemplate.from_messages([
+#         ("system", "You are a helpful medical assistant. Use context and chat history.\n\nContext: {context}"),
+#         MessagesPlaceholder(variable_name="messages"),
+#     ])
+    
+#     chain = prompt | llm
+#     response = chain.invoke({"context": context, "messages": state["messages"]})
+#     return {"messages": state["messages"] + [AIMessage(content=str(response))]}
+
+# # ✅ Build graph
+# workflow = StateGraph(State)
+# workflow.add_node("retrieve", retrieve_docs)
+# workflow.add_node("generate", generate_response)
+# workflow.set_entry_point("retrieve")
+# workflow.add_edge("retrieve", "generate")
+# workflow.add_edge("generate", END)
+
+# # ✅ Persistent memory for each user
+# memory = MemorySaver()
+# chat_graph = workflow.compile(checkpointer=memory)
+
+# # FastAPI app
+# app = FastAPI(title="Medical Chatbot with Memory")
+
+# # ✅ FIXED: No input_schema parameter
+# add_routes(app, chat_graph, path="/chat")
+
+# if __name__ == "__main__":
+#     import uvicorn
+#     import socket
+    
+#     port = 8000
+#     while True:
+#         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+#             if s.connect_ex(('localhost', port)) != 0:
+#                 break
+#             port += 1
+    
+#     print(f"🚀 Medical Chatbot with Memory on port {port}")
+#     uvicorn.run("app:app", host="localhost", port=port, reload=True, log_level="info")
