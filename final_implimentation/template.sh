@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Exit on error, treat unset variables as errors, and fail on any pipeline error
+set -euo pipefail
+
+# Creating directories.
+mkdir -p src
+mkdir -p research
+
+
+# Creating files.
+touch src/main.py
+touch src/__init__.py
+touch src/helper.py
+touch src/prompt.py
+touch .env
+touch setup.py
+touch app.py
+touch research/trials.ipynb
+touch requirements.txt
+
+
+echo "Directories and files created successfully"
